@@ -7,6 +7,8 @@
         android:allowBackup="false"
         android:usesCleartextTraffic="false"
         android:label="Odhikar News"
+        android:icon="@drawable/ic_launcher_legacy"
+        android:roundIcon="@drawable/ic_launcher_legacy"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:supportsRtl="true">
         <activity
