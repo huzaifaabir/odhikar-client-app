@@ -161,18 +161,6 @@ class MainActivity : Activity() {
         setContentView(root)
         showSplash(root)
 
-        webView.setOnLongClickListener {
-            val hit = webView.hitTestResult
-            if (hit.type == WebView.HitTestResult.IMAGE_TYPE ||
-                hit.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE) {
-                val imageUrl = hit.extra
-                if (!imageUrl.isNullOrBlank() && (imageUrl.startsWith("https://") || imageUrl.startsWith("http://"))) {
-                    enqueueDownload(imageUrl, null, null, "image/*")
-                    true
-                } else false
-            } else false
-        }
-
         if (savedInstanceState != null) webView.restoreState(savedInstanceState) else loadHome()
     }
 
