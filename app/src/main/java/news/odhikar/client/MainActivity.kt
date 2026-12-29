@@ -12,6 +12,9 @@ import android.os.Bundle
 import android.os.Environment
 import android.view.Gravity
 import android.view.View
+import android.view.ContextMenu
+import android.content.ClipboardManager
+import android.content.ClipData
 import android.webkit.CookieManager
 import android.webkit.DownloadListener
 import android.webkit.JavascriptInterface
@@ -136,6 +139,8 @@ class MainActivity : Activity() {
             })
         }
 
+        registerForContextMenu(webView)
+
         offlinePanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -165,15 +170,43 @@ class MainActivity : Activity() {
     }
 
 
+    override fun onCreateContextMenu(menu: ContextMenu, v: View, menuInfo: ContextMenu.ContextMenuInfo?) {
+        super.onCreateContextMenu(menu, v, menuInfo)
+        if (v !== webView) return
+        val hit = webView.hitTestResult ?: return
+        val imageUrl = hit.extra?.takeIf { it.isNotBlank() } ?: return
+        if (hit.type != WebView.HitTestResult.IMAGE_TYPE &&
+            hit.type != WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE) return
+
+        menu.setHeaderTitle("ছবি")
+        menu.add("ছবি ডাউনলোড করুন").setOnMenuItemClickListener {
+            if (imageUrl.startsWith("blob:") || imageUrl.startsWith("data:")) {
+                webView.evaluateJavascript(
+                    "window.__odhikarDownloadUrl && window.__odhikarDownloadUrl(" +
+                        org.json.JSONObject.quote(imageUrl) + ");", null
+                )
+            } else {
+                enqueueDownload(imageUrl, webView.settings.userAgentString, null, "image/*")
+            }
+            true
+        }
+        menu.add("ছবির লিংক কপি করুন").setOnMenuItemClickListener {
+            val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText("ছবির লিংক", imageUrl))
+            Toast.makeText(this, "ছবির লিংক কপি হয়েছে", Toast.LENGTH_SHORT).show()
+            true
+        }
+    }
+
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun showSplash(root: FrameLayout) {
-        // During the logo animation, extend the gradient behind both system bars.
-        // Restore white status/navigation bars when the splash animation finishes.
-        window.setBackgroundDrawable(getDrawable(R.drawable.splash_gradient))
-        window.statusBarColor = Color.TRANSPARENT
-        window.navigationBarColor = Color.TRANSPARENT
-        window.decorView.systemUiVisibility = 0
+        // Keep system bars white at all times; the splash gradient stays inside app content.
+        window.setBackgroundDrawable(ColorDrawable(Color.WHITE))
+        window.statusBarColor = Color.WHITE
+        window.navigationBarColor = Color.WHITE
+        window.decorView.systemUiVisibility =
+            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
 
         val splash = FrameLayout(this).apply { background = getDrawable(R.drawable.splash_gradient) }
         val logo = ImageView(this).apply {
@@ -187,11 +220,10 @@ class MainActivity : Activity() {
         Handler(Looper.getMainLooper()).postDelayed({
             splash.animate().alpha(0f).setDuration(350).withEndAction {
                 root.removeView(splash)
-                // Restore a clean white safe area after the splash animation.
-                window.setBackgroundDrawableResource(android.R.color.white)
+                // Re-assert white system bars after the splash view is removed.
+                window.setBackgroundDrawable(ColorDrawable(Color.WHITE))
                 window.statusBarColor = Color.WHITE
                 window.navigationBarColor = Color.WHITE
-                window.decorView.setBackgroundColor(Color.WHITE)
                 window.decorView.systemUiVisibility =
                     View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
             }.start()
