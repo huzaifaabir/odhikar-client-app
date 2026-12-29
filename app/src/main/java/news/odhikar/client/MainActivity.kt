@@ -179,6 +179,13 @@ class MainActivity : Activity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun showSplash(root: FrameLayout) {
+        // During the logo animation, extend the gradient behind both system bars.
+        // Restore white status/navigation bars when the splash animation finishes.
+        window.setBackgroundDrawable(getDrawable(R.drawable.splash_gradient))
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        window.decorView.systemUiVisibility = 0
+
         val splash = FrameLayout(this).apply { background = getDrawable(R.drawable.splash_gradient) }
         val logo = ImageView(this).apply {
             setImageResource(R.drawable.splash_logo_asset)
