@@ -52,8 +52,10 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        window.statusBarColor = Color.rgb(12, 55, 61)
-        window.navigationBarColor = Color.rgb(12, 55, 61)
+        window.statusBarColor = Color.WHITE
+        window.navigationBarColor = Color.WHITE
+        window.decorView.systemUiVisibility =
+            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val attrs = window.attributes
             attrs.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER
@@ -173,7 +175,7 @@ class MainActivity : Activity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
             alpha = 0f; scaleX = 0.72f; scaleY = 0.72f
         }
-        splash.addView(logo, FrameLayout.LayoutParams(dp(190), dp(190), Gravity.CENTER))
+        splash.addView(logo, FrameLayout.LayoutParams(dp(270), dp(191), Gravity.CENTER))
         root.addView(splash, FrameLayout.LayoutParams(-1, -1))
         logo.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(650).setInterpolator(AccelerateDecelerateInterpolator()).start()
         Handler(Looper.getMainLooper()).postDelayed({
