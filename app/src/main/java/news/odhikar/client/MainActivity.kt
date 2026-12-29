@@ -52,19 +52,20 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Keep Android system bars and the camera-cutout safe area white.
+        // Let the splash gradient continue behind the transparent system bars.
+        // The app content itself remains inside the safe area.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             window.setDecorFitsSystemWindows(true)
         }
-        window.statusBarColor = Color.WHITE
-        window.navigationBarColor = Color.WHITE
-        window.decorView.setBackgroundColor(Color.WHITE)
+        window.setBackgroundDrawable(getDrawable(R.drawable.splash_gradient))
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isStatusBarContrastEnforced = false
             window.isNavigationBarContrastEnforced = false
         }
-        window.decorView.systemUiVisibility =
-            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        // Use light system icons over the dark upper part of the splash gradient.
+        window.decorView.systemUiVisibility = 0
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val attrs = window.attributes
             attrs.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER
@@ -188,7 +189,16 @@ class MainActivity : Activity() {
         root.addView(splash, FrameLayout.LayoutParams(-1, -1))
         logo.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(650).setInterpolator(AccelerateDecelerateInterpolator()).start()
         Handler(Looper.getMainLooper()).postDelayed({
-            splash.animate().alpha(0f).setDuration(350).withEndAction { root.removeView(splash) }.start()
+            splash.animate().alpha(0f).setDuration(350).withEndAction {
+                root.removeView(splash)
+                // Restore a clean white safe area after the splash animation.
+                window.setBackgroundDrawableResource(android.R.color.white)
+                window.statusBarColor = Color.WHITE
+                window.navigationBarColor = Color.WHITE
+                window.decorView.setBackgroundColor(Color.WHITE)
+                window.decorView.systemUiVisibility =
+                    View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            }.start()
         }, 1250)
     }
 
