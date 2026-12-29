@@ -171,7 +171,7 @@ class MainActivity : Activity() {
     private fun showSplash(root: FrameLayout) {
         val splash = FrameLayout(this).apply { background = getDrawable(R.drawable.splash_gradient) }
         val logo = ImageView(this).apply {
-            setImageResource(R.drawable.odhikar_mark)
+            setImageResource(R.drawable.splash_logo_asset)
             scaleType = ImageView.ScaleType.FIT_CENTER
             alpha = 0f; scaleX = 0.72f; scaleY = 0.72f
         }
