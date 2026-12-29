@@ -26,10 +26,9 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
-import androidx.activity.OnBackPressedCallback
-import androidx.activity.ComponentActivity
+import android.app.Activity
 
-class MainActivity : ComponentActivity() {
+class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var progress: ProgressBar
     private lateinit var offlinePanel: LinearLayout
@@ -138,17 +137,17 @@ class MainActivity : ComponentActivity() {
 
         if (savedInstanceState != null) webView.restoreState(savedInstanceState) else loadHome()
 
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (offlinePanel.visibility == View.VISIBLE) {
-                    offlinePanel.visibility = View.GONE
-                } else if (webView.canGoBack()) {
-                    webView.goBack()
-                } else {
-                    finish()
-                }
-            }
-        })
+    }
+
+    @Deprecated("Back navigation compatibility")
+    override fun onBackPressed() {
+        if (::offlinePanel.isInitialized && offlinePanel.visibility == View.VISIBLE) {
+            offlinePanel.visibility = View.GONE
+        } else if (::webView.isInitialized && webView.canGoBack()) {
+            webView.goBack()
+        } else {
+            super.onBackPressed()
+        }
     }
 
     private fun loadHome() {
