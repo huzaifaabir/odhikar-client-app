@@ -27,6 +27,18 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import android.app.Activity
+import android.content.ContentValues
+import android.graphics.Color
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
+import android.util.Base64
+import android.view.WindowManager
+import android.view.animation.AccelerateDecelerateInterpolator
+import android.widget.ImageView
+import java.io.File
+import java.io.FileOutputStream
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
@@ -39,6 +51,13 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        window.statusBarColor = Color.rgb(12, 55, 61)
+        window.navigationBarColor = Color.rgb(12, 55, 61)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val attrs = window.attributes
+            attrs.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER
+            window.attributes = attrs
+        }
         val root = FrameLayout(this)
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
         webView = WebView(this).apply {
@@ -53,6 +72,7 @@ class MainActivity : Activity() {
             settings.allowFileAccess = false
             settings.allowContentAccess = true
             settings.mediaPlaybackRequiresUserGesture = true
+            addJavascriptInterface(DownloadBridge(), "OdhikarDownload")
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
             webViewClient = object : WebViewClient() {
@@ -67,6 +87,8 @@ class MainActivity : Activity() {
                     openExternal(uri)
                     return true
                 }
+
+                override fun onPageFinished(view: WebView, url: String) { super.onPageFinished(view, url); installDownloadHandler() }
 
                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                     if (request.isForMainFrame && !isOnline()) showOffline()
@@ -95,7 +117,8 @@ class MainActivity : Activity() {
                 }
             }
             setDownloadListener(DownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
-                enqueueDownload(url, userAgent, contentDisposition, mimeType)
+                if (url.startsWith("blob:") || url.startsWith("data:")) evaluateJavascript("window.__odhikarDownloadUrl && window.__odhikarDownloadUrl(" + org.json.JSONObject.quote(url) + ");", null)
+                else enqueueDownload(url, userAgent, contentDisposition, mimeType)
             })
         }
 
@@ -122,13 +145,14 @@ class MainActivity : Activity() {
         root.addView(progress, FrameLayout.LayoutParams(-1, 4, Gravity.TOP))
         root.addView(offlinePanel, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
+        showSplash(root)
 
         webView.setOnLongClickListener {
             val hit = webView.hitTestResult
             if (hit.type == WebView.HitTestResult.IMAGE_TYPE ||
                 hit.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE) {
                 val imageUrl = hit.extra
-                if (!imageUrl.isNullOrBlank() && imageUrl.startsWith("https://")) {
+                if (!imageUrl.isNullOrBlank() && (imageUrl.startsWith("https://") || imageUrl.startsWith("http://"))) {
                     enqueueDownload(imageUrl, null, null, "image/*")
                     true
                 } else false
@@ -136,6 +160,64 @@ class MainActivity : Activity() {
         }
 
         if (savedInstanceState != null) webView.restoreState(savedInstanceState) else loadHome()
+    }
+
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun showSplash(root: FrameLayout) {
+        val splash = FrameLayout(this).apply { background = getDrawable(R.drawable.splash_gradient) }
+        val logo = ImageView(this).apply {
+            setImageResource(R.drawable.odhikar_mark)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            alpha = 0f; scaleX = 0.72f; scaleY = 0.72f
+        }
+        splash.addView(logo, FrameLayout.LayoutParams(dp(190), dp(190), Gravity.CENTER))
+        root.addView(splash, FrameLayout.LayoutParams(-1, -1))
+        logo.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(650).setInterpolator(AccelerateDecelerateInterpolator()).start()
+        Handler(Looper.getMainLooper()).postDelayed({
+            splash.animate().alpha(0f).setDuration(350).withEndAction { root.removeView(splash) }.start()
+        }, 1250)
+    }
+
+    private fun installDownloadHandler() {
+        val js = """(function(){if(window.__odhikarDownloadInstalled)return;window.__odhikarDownloadInstalled=true;
+        function save(b,n){var r=new FileReader();r.onloadend=function(){OdhikarDownload.saveDataUrl(r.result,n||'odhikar-photocard.png');};r.readAsDataURL(b);}
+        window.__odhikarDownloadUrl=function(u){if(u.indexOf('data:')===0){OdhikarDownload.saveDataUrl(u,'odhikar-download.png');return;}
+        fetch(u).then(function(x){return x.blob();}).then(function(b){save(b,'odhikar-photocard.png');}).catch(function(){});};
+        document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[download]');if(!a)return;
+        var u=a.href||'';if(u.indexOf('blob:')===0||u.indexOf('data:')===0){e.preventDefault();e.stopPropagation();window.__odhikarDownloadUrl(u);}},true);})();"""
+        webView.evaluateJavascript(js, null)
+    }
+
+    inner class DownloadBridge {
+        @JavascriptInterface fun saveDataUrl(dataUrl: String, suggestedName: String) {
+            Thread {
+                try {
+                    val i = dataUrl.indexOf(','); require(i >= 0)
+                    val bytes = Base64.decode(dataUrl.substring(i + 1), Base64.DEFAULT)
+                    val name = suggestedName.replace(Regex("[^a-zA-Z0-9._-]"), "_").let { if (it.contains('.')) it else "$it.png" }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        val values = ContentValues().apply {
+                            put(MediaStore.Downloads.DISPLAY_NAME, name)
+                            put(MediaStore.Downloads.MIME_TYPE, if (dataUrl.startsWith("data:image/jpeg")) "image/jpeg" else "image/png")
+                            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                            put(MediaStore.Downloads.IS_PENDING, 1)
+                        }
+                        val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error("create failed")
+                        contentResolver.openOutputStream(uri)?.use { it.write(bytes) } ?: error("write failed")
+                        values.clear(); values.put(MediaStore.Downloads.IS_PENDING, 0)
+                        contentResolver.update(uri, values, null, null)
+                    } else {
+                        val dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: filesDir
+                        FileOutputStream(File(dir, name)).use { it.write(bytes) }
+                    }
+                    runOnUiThread { Toast.makeText(this@MainActivity, "ডাউনলোড সম্পন্ন হয়েছে", Toast.LENGTH_LONG).show() }
+                } catch (_: Exception) {
+                    runOnUiThread { Toast.makeText(this@MainActivity, "ডাউনলোড করা যায়নি। আবার চেষ্টা করুন।", Toast.LENGTH_LONG).show() }
+                }
+            }.start()
+        }
     }
 
     @Deprecated("Back navigation compatibility")
