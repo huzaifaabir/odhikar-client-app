@@ -30,6 +30,7 @@ import android.widget.Toast
 import android.app.Activity
 import android.content.ContentValues
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -57,7 +58,7 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             window.setDecorFitsSystemWindows(true)
         }
-        window.setBackgroundColor(Color.WHITE)
+        window.setBackgroundDrawable(ColorDrawable(Color.WHITE))
         window.statusBarColor = Color.WHITE
         window.navigationBarColor = Color.WHITE
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
