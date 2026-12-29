@@ -40,6 +40,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
 
         val root = FrameLayout(this)
+        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
         webView = WebView(this).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
@@ -97,8 +98,7 @@ class MainActivity : Activity() {
                 enqueueDownload(url, userAgent, contentDisposition, mimeType)
             })
         }
-
-        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+ 
         offlinePanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
