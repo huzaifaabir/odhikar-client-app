@@ -30,19 +30,30 @@ jobs:
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/odhikar-release.jks"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/odhikar-release.jks" >> "$GITHUB_ENV"
       - name: Build signed release APK
+        id: release
         if: env.HAS_SIGNING_KEY == 'true'
+        continue-on-error: true
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: gradle --no-daemon assembleRelease
-      - name: Build debug APK (temporary fallback)
-        if: env.HAS_SIGNING_KEY != 'true'
+      - name: Build debug APK fallback
+        if: env.HAS_SIGNING_KEY != 'true' || steps.release.outcome != 'success'
         run: gradle --no-daemon assembleDebug
-      - name: Upload APK
+      - name: Upload signed release APK
+        if: steps.release.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.HAS_SIGNING_KEY == 'true' && 'odhikar-news-stable-release-apk' || 'odhikar-news-debug-apk-temporary' }}
-          path: ${{ env.HAS_SIGNING_KEY == 'true' && 'app/build/outputs/apk/release/app-release.apk' || 'app/build/outputs/apk/debug/app-debug.apk' }}
+          name: odhikar-news-stable-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload fresh-install debug APK
+        if: env.HAS_SIGNING_KEY != 'true' || steps.release.outcome != 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: odhikar-news-debug-apk-fresh-install
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
